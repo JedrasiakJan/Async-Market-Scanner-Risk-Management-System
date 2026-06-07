@@ -1,0 +1,10 @@
+yfinance
+pandas
+httpx
+uvicorn
+apscheduler
+streamlit
+# biblioteki do onsługi asynchronicznej bazy danych i konfiguracj
+pydantic-settings
+sqlalchemy
+aiosqlite

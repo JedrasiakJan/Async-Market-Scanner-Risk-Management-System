@@ -1,0 +1,25 @@
+# === Środowisko wirtualne ===
+venv/
+.venv/
+env/
+
+# === Prywatne zmienne środowiskowe (TUTAJ JEST TWÓJ WEBHOOK!) ===
+.env
+
+# === Lokalne bazy danych (SQLite) ===
+*.db
+*.sqlite3
+
+# === Cache Pythona ===
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# === Konfiguracja edytora (VS Code / PyCharm) ===
+.vscode/
+.idea/
+
+# === Logi systemowe ===
+*.log
