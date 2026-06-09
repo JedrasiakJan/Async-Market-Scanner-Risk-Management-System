@@ -4,6 +4,7 @@ httpx
 uvicorn
 apscheduler
 streamlit
+pytest
 # biblioteki do onsługi asynchronicznej bazy danych i konfiguracj
 pydantic-settings
 sqlalchemy

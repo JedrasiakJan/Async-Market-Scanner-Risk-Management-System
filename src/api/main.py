@@ -12,8 +12,7 @@ async def lifespan(app: FastAPI):
     print("[FastAPI] Inicjalizacja struktur systemowych...")
     async with engine.begin() as conn:
         # Linia drop_all zostaje zakomentowana, aby nie kasować zebranych danych przy restarcie:
-        # await conn.run_sync(Base.metadata.drop_all)
-        
+        #await conn.run_sync(Base.metadata.drop_all)
         # Tworzymy tabele, jeśli jeszcze nie istnieją w pliku .db
         await conn.run_sync(Base.metadata.create_all)
         

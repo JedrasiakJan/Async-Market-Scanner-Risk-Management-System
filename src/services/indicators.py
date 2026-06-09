@@ -1,91 +1,45 @@
-from typing import List, Optional
 import pandas as pd
 import numpy as np
 
-def oblicz_drawdown(aktualna_cena: float, historia_cen: List[float]) -> float:
+def oblicz_wskazniki_techniczne(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Oblicza procentowy spadek aktualnej ceny od najwyższego punktu (szczytu) w podanej historii.
-    Zwraca wartość jako dodatni procent (np. 5.5 dla spadku o 5.5%).
+    Przyjmuje DataFrame z yfinance i kalkuluje zestaw wskaźników technicznych.
+    Modyfikuje przekazany obiekt dodając nowe kolumny.
     """
+    close = df['Close']
+    
+    # 1. Średnie kroczące EMA
+    df['ema_50'] = close.ewm(span=50, adjust=False).mean()
+    df['ema_200'] = close.ewm(span=200, adjust=False).mean()
+    
+    # 2. Wskaźnik RSI (okres 14)
+    delta = close.diff()
+    gain = (delta.where(delta > 0, 0)).ewm(alpha=1/14, adjust=False).mean()
+    loss = (-delta.where(delta < 0, 0)).ewm(alpha=1/14, adjust=False).mean()
+    rs = gain / np.where(loss == 0, 1e-10, loss)  # Zabezpieczenie przed dzieleniem przez 0
+    df['rsi'] = 100 - (100 / (1 + rs))
+    
+    # 3. Wstęgi Bollingera (Okres 20, odchylenie standardowe 2)
+    sma_20 = close.rolling(window=20).mean()
+    std_20 = close.rolling(window=20).std()
+    df['bb_upper'] = sma_20 + (std_20 * 2)
+    df['bb_lower'] = sma_20 - (std_20 * 2)
+    
+    # 4. MACD (12, 26, 9)
+    ema_12 = close.ewm(span=12, adjust=False).mean()
+    ema_26 = close.ewm(span=26, adjust=False).mean()
+    df['macd_line'] = ema_12 - ema_26
+    df['macd_signal'] = df['macd_line'].ewm(span=9, adjust=False).mean()
+    
+    return df
+
+def oblicz_drawdown(aktualna_cena: float, historia_cen: list) -> float:
+    """Zachowujemy starą funkcję drawdown dla kompatybilności wstecznej"""
     if not historia_cen:
         return 0.0
-        
-    # Znajdujemy najwyższą cenę w badanym okresie (szczyt)
-    szczyt = max(historia_cen)
-    
-    # Jeśli aktualna cena jest wyższa lub równa szczytowi, spadek wynosi 0%
-    if aktualna_cena >= szczyt:
+    maksimum = max(historia_cen)
+    if maksimum <= 0:
         return 0.0
-        
-    # Wyliczamy procentowy spadek od szczytu
-    drawdown = ((szczyt - aktualna_cena) / szczyt) * 100
-    return round(drawdown, 2)
-
-
-def oblicz_rsi(ceny: List[float], okres: int = 14) -> Optional[float]:
-    """
-    Oblicza wskaźnik RSI (Relative Strength Index) dla podanego ciągu cen.
-    Standardowy okres to 14 punktów danych.
-    RSI przyjmuje wartości od 0 do 100.
-    """
-    # RSI potrzebuje co najmniej okres + 1 punktów danych, aby wyliczyć pierwszą zmianę cen
-    if len(ceny) < okres + 1:
-        return None
-        
-    # Konwertujemy listę na obiekt Series z Pandas dla łatwiejszych obliczeń matematycznych
-    df = pd.Series(ceny)
-    
-    # Obliczamy różnice cen między kolejnymi wpisami (aktualna cena - poprzednia cena)
-    roznice = df.diff().dropna()
-    
-    # Rozdzielamy wzrosty (gains) od spadków (losses)
-    wzrosty = roznice.clip(lower=0)
-    spadki = -roznice.clip(upper=0)
-    
-    # Wyliczamy pierwszą średnią (Exponential Moving Average) dla wzrostów i spadków
-    sredni_wzrost = wzrosty.ewm(com=okres - 1, adjust=False).mean().iloc[-1]
-    sredni_spadek = spadki.ewm(com=okres - 1, adjust=False).mean().iloc[-1]
-    
-    # Zabezpieczenie przed dzieleniem przez zero (gdy cena stała w miejscu)
-    if sredni_spadek == 0:
-        return 100.0 if sredni_wzrost > 0 else 50.0
-        
-    # Wyliczamy względną siłę (Relative Strength)
-    rs = sredni_wzrost / sredni_spadek
-    
-    # Ostateczny wzór na RSI
-    rsi = 100 - (100 / (1 + rs))
-    return round(float(rsi), 2)
-
-
-def wykryj_anomalie_wolumenu(aktualny_wolumen: int, historia_wolumenu: List[int], prog_mnoznika: float = 2.0) -> bool:
-    """
-    Sprawdza, czy aktualny wolumen obrotu drastycznie przekracza średnią z historii.
-    prog_mnoznika = 2.0 oznacza: "alert, jeśli wolumen jest 2x większy niż średnia".
-    """
-    if not historia_wolumenu or len(historia_wolumenu) < 5:
-        return False
-        
-    sredni_wolumen = sum(historia_wolumenu) / len(historia_wolumenu)
-    
-    if sredni_wolumen == 0:
-        return False
-        
-    return aktualny_wolumen >= (sredni_wolumen * prog_mnoznika)
-
-
-# === SEKRETY TESTOWYCH URUCHOMIEŃ ===
-if __name__ == "__main__":
-    print("=== TEST WSKAŹNIKÓW MATEMATYCZNYCH ===")
-    
-    # Symulujemy nagły spadek ceny akcji (np. z 100 USD na 91 USD)
-    testowa_historia_cen = [100.0, 99.5, 101.0, 102.0, 98.0, 95.0, 93.0]
-    obecna_cena = 91.0
-    
-    dd = oblicz_drawdown(obecna_cena, testowa_historia_cen)
-    print(f"Wyliczony Drawdown od szczytu (102.0 -> 91.0): {dd}% (Oczekiwane: ~10.78%)")
-    
-    # Symulujemy 15 dni stałego trendu spadkowego, aby przetestować RSI
-    ceny_rsi_test = [100.0, 98.0, 96.0, 95.0, 93.0, 91.0, 89.0, 88.0, 85.0, 84.0, 82.0, 80.0, 79.0, 75.0, 70.0]
-    rsi = oblicz_rsi(ceny_rsi_test)
-    print(f"Wyliczone RSI dla trendu spadkowego: {rsi} (Oczekiwane niskie RSI, < 30)")
+    if aktualna_cena >= maksimum:
+        return 0.0
+    return round(((maksimum - aktualna_cena) / maksimum) * 100, 2)
